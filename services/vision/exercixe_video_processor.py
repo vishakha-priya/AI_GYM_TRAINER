@@ -32,13 +32,13 @@ class VideoProcessorClass(VideoProcessorBase):
             output_segmentation_masks=False
         )
 
-        self._landmarkser=vision.PoseLandmrker.create_from_options(options)
+        self._landmarker=vision.PoseLandmarker.create_from_options(options)
 
         self._detectors={
             "Squats":SquatDectector(),
             "Push-ups":PushUpDetector(),
-            "Bicep Curls (Dumbell)":BicepCurlDetector(),
-            "Shoulder Press":SquatDectector(),
+            "Bicep Curls (Dumbbell)":BicepCurlDetector(),
+            "Shoulder Press":ShoulderPressDetector(),
             "Lunges":LungesDetector(),
         }
 
@@ -103,12 +103,14 @@ class VideoProcessorClass(VideoProcessorBase):
             "PLEASE FACE THE CAMERA",
             (30,100),
             cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            (0,255,0),
             2,
             cv2.LINE_AA,
         )
 
     def _draw_overlays(self,img,metrics,ex_type):
-        if ex_type=="squarts":
+        if ex_type=="Squats":
             self._draw_squats_overlays(img,metrics)
 
     def _draw_squats_overlays(self,img,metrics):
@@ -117,7 +119,7 @@ class VideoProcessorClass(VideoProcessorBase):
         cv2.putText(
             img,
             f"DEPTH :{metrics['depth_status']}",
-            (20,h,-20),
+            (20,h-20),
             cv2.FONT_HERSHEY_SIMPLEX,
             1,
             (0,255,0),
@@ -132,7 +134,7 @@ class VideoProcessorClass(VideoProcessorBase):
 
         mp_image=mp.Image(
             image_format=mp.ImageFormat.SRGB,
-            data=cv2.cvtColor(image,cv2.COLOR_RGB2BGR)
+            data=cv2.cvtColor(image,cv2.COLOR_BGR2RGB)
         )
 
         self._frame_timestamps_ms+=30

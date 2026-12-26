@@ -18,7 +18,7 @@ class BicepCurlDetector(BaseExercise):
     RIGHT_HIP=24
 
     def __init__(self):
-        super().__inti__()
+        super().__init__()
         self._shoulder_x_baseline=None
 
     def reset(self)->None:

@@ -22,7 +22,7 @@ class LungesDetector(BaseExercise):
         self.reps=0
         self.stage=None
 
-    def Process(self,landmarks)->dict:
+    def process(self,landmarks)->dict:
         left_Knee_angle=self.calculate_angles(
             self.get_point(landmarks,self.LEFT_HIP),
             self.get_point(landmarks,self.LEFT_KNEE),
@@ -43,7 +43,7 @@ class LungesDetector(BaseExercise):
             shoulder_idx_for_torso=self.LEFT_SHOULDER
         else:
             front_knee_angle=right_Knee_angle
-            fornt_hip_idx=self.RIGHT_HIP
+            front_hip_idx=self.RIGHT_HIP
             front_Knee_idx=self.RIGHT_KNEE
             front_ankle_idx=self.RIGHT_ANKLE
             shoulder_idx_for_torso=self.RIGHT_SHOULDER
