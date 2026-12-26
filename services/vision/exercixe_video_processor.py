@@ -1,6 +1,10 @@
 from streamlit_webrtc import VideoProcessorBase
 import threading
 import os
+import cv2
+import numpy as np
+import mediapipe as mp
+import av
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 from detectors.shoulder_press import ShoulderPressDetector
@@ -8,6 +12,7 @@ from detectors.squat import SquatDectector
 from detectors.biceps_curl import BicepCurlDetector
 from detectors.lunges import LungesDetector
 from detectors.pushup import PushUpDetector
+from services.config.workout_config import POSE_CONNECTIONS
 
 class VideoProcessorClass(VideoProcessorBase):
     def __init__(self):
@@ -16,10 +21,10 @@ class VideoProcessorClass(VideoProcessorBase):
         self._exercise_type="Squats"
 
         model_path=os.path.join(os.getcwd(),"ml_models","pose_landmarker_full.task")
-        base_option=python.BaseOptions(model_path=model_path)
+        base_option=python.BaseOptions(model_asset_path=model_path)
 
         options=vision.PoseLandmarkerOptions(
-            base_option=base_option,
+            base_options=base_option,
             running_mode=vision.RunningMode.VIDEO,
             min_pose_detection_confidence=0.7,
             min_pose_presence_confidence=0.7,
@@ -29,7 +34,7 @@ class VideoProcessorClass(VideoProcessorBase):
 
         self._landmarkser=vision.PoseLandmrker.create_from_options(options)
 
-        self._detectors{
+        self._detectors={
             "Squats":SquatDectector(),
             "Push-ups":PushUpDetector(),
             "Bicep Curls (Dumbell)":BicepCurlDetector(),
@@ -56,8 +61,101 @@ class VideoProcessorClass(VideoProcessorBase):
             return self._exercise_type
 
     def _draw_skeleton(self,img,landmarks):
-        b,w=img.shape[:2]
+        h,w=img.shape[:2]
 
-        for start_idx,end_idx in P
+        for start_idx,end_idx in POSE_CONNECTIONS:
+            p1=landmarks[start_idx]
+            p2=landmarks[end_idx]
+
+            if p1.visibility>0.7 and p2.visibility > 0.7:
+                cv2.line(
+                    img,
+                    (int(p1.x*w),int(p1.y*h)),
+                    (int(p2.x*w),int(p2.y*h)),
+                    (0,255,0),
+                    8
+                )
+        for lm in landmarks:
+            if lm.visibility > 0.7:
+                cv2.circle(
+                    img,
+                    (int(lm.x*w),int(lm.y*h)),
+                    8,
+                    (255,0,0),
+                    -1                                  
+                )
+        return img
+    
+    def _draw_no_pose_warning(self,img):
+        cv2.putText(
+            img,
+            "NO POSE DETECTED",
+            (30,50),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            (0,255,0),
+            2,
+            cv2.LINE_AA,
+        )
+
+        cv2.putText(
+            img,
+            "PLEASE FACE THE CAMERA",
+            (30,100),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            2,
+            cv2.LINE_AA,
+        )
+
+    def _draw_overlays(self,img,metrics,ex_type):
+        if ex_type=="squarts":
+            self._draw_squats_overlays(img,metrics)
+
+    def _draw_squats_overlays(self,img,metrics):
+        h,_= img.shape[:2]
+
+        cv2.putText(
+            img,
+            f"DEPTH :{metrics['depth_status']}",
+            (20,h,-20),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            1,
+            (0,255,0),
+            2,
+        )
+
+    def recv(self,frame):
+        image=np.asarray(
+            cv2.flip(frame.to_ndarray(format="bgr24"),1),
+            dtype=np.uint8
+        )
+
+        mp_image=mp.Image(
+            image_format=mp.ImageFormat.SRGB,
+            data=cv2.cvtColor(image,cv2.COLOR_RGB2BGR)
+        )
+
+        self._frame_timestamps_ms+=30
+        result=self._landmarker.detect_for_video(mp_image,self._frame_timestamps_ms)
+
+        if result.pose_landmarks:
+            landmarks=result.pose_landmarks[0]
+
+            self._draw_skeleton(image,landmarks)
+            ex_type=self.get_exercise()
+
+            detector=self._detectors.get(ex_type)
+
+            if detector:
+                metrics=detector.process(landmarks)
+
+                self._draw_overlays(image,metrics,ex_type)
+
+                self.set_latest_metrics(metrics)
+        else:
+            self._draw_no_pose_warning(image)
+
+        return av.VideoFrame.from_ndarray(image,format="bgr24")
+
 
 
