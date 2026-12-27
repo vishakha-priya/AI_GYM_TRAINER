@@ -2,6 +2,7 @@ import streamlit as st
 from services.config.workout_config import METRICS_FIELDS
 import time
 from services.persistence.exercise_repository import add_exercise
+
 def sync_metrics_update(context):
     if not context or not hasattr(context,"state") or not context.state.playing:
         return 
@@ -57,9 +58,51 @@ def sync_metrics_update(context):
 
         add_exercise(user_id,exercise,newly_completed * reps_per_set,newly_completed,time_taken)
 
+        if st.session_state.get("Voice Pipeline"):
+            result=st.session_state.voice_pipeline.process_event(
+                event="set_completed",
+                exercise=exercise,
+                metrics=latest_metrics,
+            )
+
         st.session_state.set_cycle_started_at=now_ts
         st.session_state.last_saved_sets.completed = sets_completed
 
+        if workout_completed and not st.session_state.get("last_notified_workout_completed",False):
+            st.session_state.last_notified_workout_completed=True
+
+            if st.session_state.get("voice_pipeline"):
+                result=st.session_state.voice_pipeline.process_event(
+                    event="workout_completed",
+                    exercise=exercise,
+                    metrics=latest_metrics,
+                )
+
+                if result:
+                    st.session_state.audio_to_play,st.session_state.coach_feedback = result
+
+            pose_detected=latest_metrics.get("pose_detected",True)
+
+            if not pose_detected and st.session_state.get("voice_pipeline"):
+                result=st.session_state.voice_pipeline.process_event(
+                    event="no_pose_detected",
+                    exercise=exercise,
+                    metrics={"issue":"No pose detected! Please step into the camera frame."},
+
+                )
+
+                if result:
+                    st.session_state.audio_to_play,st.session_state.coach_feedback=result
+
+            if st.session_state.get("voice_pipeline"):
+                result=st.session_state.voice_pipeline.process_event(
+                    event="ongoing_From_check",
+                    exercise=exercise,
+                    metrics=latest_metrics,
+                )
+
+                if result:
+                    st.session_state.audio_to_play,st.session_state.coach_feedback=result
         
 
 
