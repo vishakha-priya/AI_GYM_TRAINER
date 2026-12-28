@@ -17,4 +17,4 @@ Main App/data.db
 
 # Logs
 *.log
-.streamlit/config.toml
+.streamlit/secrets.toml
