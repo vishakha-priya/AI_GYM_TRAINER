@@ -15,6 +15,9 @@ from groq import Groq
 from services.coaching.llm import LLMCoach
 from services.coaching.tts import TextToSpeech
 from services.coaching.voice_pipeline import Voicepipeline, autoplay_audio
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 def main():
@@ -39,16 +42,20 @@ def main():
 
     if "voice_pipeline" not in st.session_state:
         try:
-            api_key = os.environ.get("GROQ_API_KEY", "")
+            api_key = os.getenv("GROQ_API_KEY")
 
-            if not api_key and hasattr(st, "secrets") and "GROQ_API_KEY" in st.secrets:
-                api_key = st.secrets["GROQ_API_KEY"]
+            if not api_key:
+                raise ValueError("GROQ_API_KEY not found in .env")
 
-            groq_client = Groq(api_key=api_key)
+            groq_client = Groq(api_key=api_key, timeout=30, max_retries=2)
+
             llm_coach = LLMCoach(groq_client)
             tts = TextToSpeech()
+
             st.session_state.voice_pipeline = Voicepipeline(llm_coach, tts)
+
         except Exception as e:
+            print(f"Voice pipeline initialization failed: {e}")
             st.session_state.voice_pipeline = None
 
     workout_started = st.session_state.get("workout_started", False)
@@ -161,7 +168,7 @@ def main():
                 st.metric("Body Alignment", st.session_state.body_alignment)
                 st.metric("Hip Position", st.session_state.hip_status)
 
-            elif exercise == "Biceps Curls (Dumbbell)":
+            elif exercise == "Biceps Curls(Dumbbell)":
                 st.subheader("Curl Metrics")
                 st.metric("Elbow Angle", f"{st.session_state.elbow_angle}°")
                 st.metric("Shoulder Stability", st.session_state.shoulder_status)

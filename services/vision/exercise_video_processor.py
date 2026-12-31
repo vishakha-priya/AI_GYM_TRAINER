@@ -21,15 +21,15 @@ class VideoProcessorClass(VideoProcessorBase):
         self._latest_metrics = None
         self._exercise_type = "Squats"
 
-        model_path = os.path.join(os.getcwd(), "ml_models", "pose_landmarker_lite.task")
+        model_path = os.path.join(os.getcwd(), "ml_models", "pose_landmarker_full.task")
         base_option = python.BaseOptions(model_asset_path=model_path)
 
         options = vision.PoseLandmarkerOptions(
             base_options=base_option,
             running_mode=vision.RunningMode.VIDEO,
-            min_pose_detection_confidence=0.5,
-            min_pose_presence_confidence=0.5,
-            min_tracking_confidence=0.5,
+            min_pose_detection_confidence=0.7,
+            min_pose_presence_confidence=0.7,
+            min_tracking_confidence=0.7,
             output_segmentation_masks=False,
         )
 
@@ -38,7 +38,7 @@ class VideoProcessorClass(VideoProcessorBase):
         self._detectors = {
             "Squats": SquatDectector(),
             "Push-ups": PushUpDetector(),
-            "Biceps Curls (Dumbbell)": BicepCurlDetector(),
+            "Biceps Curls(Dumbbell)": BicepCurlDetector(),
             "Shoulder Press": ShoulderPressDetector(),
             "Lunges": LungesDetector(),
         }
@@ -68,7 +68,7 @@ class VideoProcessorClass(VideoProcessorBase):
             p1 = landmarks[start_idx]
             p2 = landmarks[end_idx]
 
-            if p1.visibility > 0.5 and p2.visibility > 0.5:
+            if p1.visibility > 0.7 and p2.visibility > 0.7:
                 cv2.line(
                     img,
                     (int(p1.x * w), int(p1.y * h)),
@@ -78,7 +78,7 @@ class VideoProcessorClass(VideoProcessorBase):
                 )
 
         for lm in landmarks:
-            if lm.visibility > 0.5:
+            if lm.visibility > 0.7:
                 cv2.circle(img, (int(lm.x * w), int(lm.y * h)), 8, (255, 0, 0), -1)
 
     def _draw_no_pose_warnings(self, img):
@@ -182,6 +182,7 @@ class VideoProcessorClass(VideoProcessorBase):
         )
 
     def recv(self, frame):
+
         image = np.asarray(
             cv2.flip(frame.to_ndarray(format="bgr24"), 1), dtype=np.uint8
         )
@@ -195,22 +196,36 @@ class VideoProcessorClass(VideoProcessorBase):
         result = self._landmarker.detect_for_video(mp_image, self._frame_timestamps_ms)
 
         if result.pose_landmarks:
+            print("POSE DETECTED")
             landmarks = result.pose_landmarks[0]
 
             self._draw_skeleton(image, landmarks)
 
             ex_type = self.get_exercise()
+            print("EXERCISE:", repr(ex_type))
+            print("AVAILABLE DETECTORS:", list(self._detectors.keys()))
 
             detector = self._detectors.get(ex_type)
-
+            print("DETECTOR OBJECT:", detector)
             if detector:
-                metrics = detector.process(landmarks)
+                try:
+                    print("1. BEFORE PROCESS")
 
-                metrics["pose_detected"] = True
+                    metrics = detector.process(landmarks)
 
-                self._draw_overlays(image, metrics, ex_type)
+                    print("2. AFTER PROCESS")
+                    print("METRICS:", metrics)
 
-                self.set_latest_metrics(metrics)
+                    metrics["pose_detected"] = True
+
+                    print("3. BEFORE OVERLAY")
+                    self._draw_overlays(image, metrics, ex_type)
+
+                    print("4. AFTER OVERLAY")
+                    self.set_latest_metrics(metrics)
+
+                except Exception as e:
+                    print("DETECTOR ERROR:", repr(e))
         else:
             self._draw_no_pose_warnings(image)
 
