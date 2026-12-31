@@ -40,12 +40,16 @@ class BicepCurlDetector(BaseExercise):
             elbow_idx = self.RIGHT_ELBOW
             wrist_idx = self.RIGHT_WRIST
 
-        elbow_angle = self.calculate_angles(
+        elbow_angle = self.calculate_angle(
             self.get_point(landmarks, shoulder_idx),
             self.get_point(landmarks, elbow_idx),
             self.get_point(landmarks, wrist_idx),
         )
-
+        print(
+            f"ELBOW ANGLE: {elbow_angle:.1f}, "
+            f"ELBOW VISIBILITY: {landmarks[elbow_idx].visibility:.2f}, "
+            f"STAGE: {self.stage}"
+        )
         key_landmarks_visible = landmarks[shoulder_idx].visibility > self.MIN_VISIBILITY
 
         if key_landmarks_visible:
